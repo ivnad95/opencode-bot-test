@@ -1,1 +1,1 @@
-exports.add = (a, b) => a + b - 1;
+exports.add = (a, b) => a + b;
