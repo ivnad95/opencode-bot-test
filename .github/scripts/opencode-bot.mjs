@@ -146,20 +146,50 @@ async function resolve() {
       skipReason = "check_suite not completed";
     } else {
       const cs = event.check_suite;
+      const owner = repo.split("/")[0];
       let prs = [];
-      try {
-        prs = ghJson(["api", `repos/${repo}/commits/${cs.head_sha}/pulls`]);
-      } catch {
-        prs = [];
+      if (cs.head_branch) {
+        try {
+          prs = ghJson(["api", `repos/${repo}/pulls?head=${owner}:${cs.head_branch}&state=open`]);
+        } catch {
+          prs = [];
+        }
       }
-      const pr =
-        prs.find((p) => !p.merged_at && p.head.sha === cs.head_sha) ||
-        prs.find((p) => !p.merged_at);
+      console.log(
+        `check_suite sha=${cs.head_sha} conclusion=${cs.conclusion} branch=${cs.head_branch} pr=${prs[0]?.number ?? "none"}`,
+      );
+      const pr = prs[0] || null;
       if (!pr) {
-        skipReason = "no open PR for this commit";
+        skipReason = "no open PR for this branch";
       } else if (cs.conclusion === "success") {
-        action = "ready";
-        prNumber = pr.number;
+        // Several check suites (one per app) complete per commit; only mark ready
+        // once every check on the PR is actually green.
+        let rollup = [];
+        try {
+          rollup =
+            ghJson(["pr", "view", String(pr.number), "--repo", repo, "--json", "statusCheckRollup"])
+              .statusCheckRollup || [];
+        } catch {}
+        const bad = rollup.filter((c) => {
+          const state = c.state || ""; // commit statuses
+          const concl = c.conclusion || "";
+          const st = c.status || "";
+          if (
+            ["FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"].includes(
+              concl || state,
+            )
+          )
+            return true;
+          if (["IN_PROGRESS", "QUEUED", "PENDING", "WAITING", "REQUESTED"].includes(st)) return true;
+          if (state && state !== "SUCCESS") return true;
+          return false;
+        });
+        if (bad.length) {
+          skipReason = `checks not all green (${bad.length} pending/failing)`;
+        } else {
+          action = "ready";
+          prNumber = pr.number;
+        }
       } else if (["failure", "timed_out", "action_required"].includes(cs.conclusion)) {
         if (autoFixOff) {
           skipReason = "auto-fix disabled (OPENCODE_AUTO_FIX=false)";
