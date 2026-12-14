@@ -27,7 +27,9 @@ permissions:
 
 concurrency:
   group: opencode-bot-${{ github.event.issue.number || github.event.pull_request.number || github.event.check_suite.head_sha || github.run_id }}
-  cancel-in-progress: true
+  # Several check suites finish per commit (one per app); queuing keeps each
+  # resolve cheap while still serializing work on the same PR/branch.
+  cancel-in-progress: false
 
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
