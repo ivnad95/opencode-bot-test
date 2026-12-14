@@ -31,7 +31,7 @@ concurrency:
 
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  OPENCODE_CONFIG: ${{ secrets.OPENCODE_CONFIG }}
+  OPENCODE_CONFIG_JSON: ${{ secrets.OPENCODE_CONFIG_JSON }}
   OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL }}
   OPENCODE_AUTO_FIX: ${{ vars.OPENCODE_AUTO_FIX }}
   OPENCODE_MAX_ATTEMPTS: ${{ vars.OPENCODE_MAX_ATTEMPTS }}
@@ -76,10 +76,12 @@ jobs:
         run: npm install -g opencode-ai
 
       - name: Write opencode config
-        if: steps.resolve.outputs.action == 'fix' && env.OPENCODE_CONFIG != ''
+        if: steps.resolve.outputs.action == 'fix'
         run: |
-          mkdir -p "$HOME/.config/opencode"
-          printf '%s' "$OPENCODE_CONFIG" > "$HOME/.config/opencode/opencode.json"
+          if [ -n "${OPENCODE_CONFIG_JSON:-}" ]; then
+            printf '%s' "$OPENCODE_CONFIG_JSON" > "$RUNNER_TEMP/opencode.json"
+            echo "OPENCODE_CONFIG=$RUNNER_TEMP/opencode.json" >> "$GITHUB_ENV"
+          fi
 
       - name: Gather context and run opencode fix
         if: steps.resolve.outputs.action == 'fix'

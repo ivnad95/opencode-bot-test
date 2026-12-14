@@ -94,6 +94,14 @@ function stripAnsi(s) {
   return s.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, "");
 }
 
+// Redact API keys / tokens before anything reaches logs or PR comments.
+function sanitize(s) {
+  return s
+    .replace(/("apiKey"\s*:\s*")[^"]*(")/g, "$1***$2")
+    .replace(/\b(sk-|cozy_|gho_|ghu_|ghp_|ghs_|github_pat_|ghr_)[A-Za-z0-9_-]{10,}/g, "***")
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]{16,}/g, "$1***");
+}
+
 function fmtComment(c) {
   const author = c.user?.login || "unknown";
   return `- **@${author}** (${c.created_at}):\n${(c.body || "").trim()}`;
@@ -425,7 +433,7 @@ async function fix() {
   }
 
   const output = existsSync(OUTPUT_LOG) ? readFileSync(OUTPUT_LOG, "utf8") : "";
-  const tailLines = output.split("\n").slice(-80).join("\n");
+  const tailLines = sanitize(output).split("\n").slice(-80).join("\n");
   console.log(`opencode exit: ${res.status ?? "killed"} ${res.error?.message ?? ""}\n--- tail ---\n${tailLines}`);
 
   writeState({
@@ -509,6 +517,7 @@ async function push() {
   let outputTail = "";
   if (state.output_log && existsSync(state.output_log)) {
     outputTail = stripAnsi(truncTail(readFileSync(state.output_log, "utf8"), 12000));
+    outputTail = sanitize(outputTail);
   }
 
   const reasonLabels = {
