@@ -38,6 +38,12 @@ env:
 
 jobs:
   bot:
+    # Cheap pre-filter: ignore comments that are not commands.
+    if: >
+      (github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/opencode')) ||
+      github.event_name == 'check_suite' ||
+      github.event_name == 'pull_request' ||
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
